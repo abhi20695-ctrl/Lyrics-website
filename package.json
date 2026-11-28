@@ -1,0 +1,13 @@
+{
+  "name": "lyrics-wellness",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "deploy": "npx @convex-dev/static-hosting deploy --no-spa"
+  },
+  "dependencies": {
+    "@convex-dev/static-hosting": "0.2.1",
+    "convex": "^1.46.0"
+  }
+}
