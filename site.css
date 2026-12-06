@@ -1288,3 +1288,10 @@ html{scroll-padding-top:12px}
 
 #site #visit{padding-block:clamp(26px,4vw,50px)}
 #visit .guest-reviews{justify-content:flex-end;margin-top:8px;padding:0;border:0;background:transparent}
+
+#packages .package-hourglass-art,.package-reference-art .package-hourglass-art{
+  width:min(56%,280px);height:auto;max-height:90%;
+}
+.package-reference-detail[data-package-type="hourly"] #packageEligible:not(:empty){display:block}
+.package-reference-detail .hourly-massage-list{columns:2;column-gap:clamp(14px,3vw,30px)}
+.package-reference-detail .hourly-massage-list li{break-inside:avoid}

@@ -227,11 +227,10 @@ const packageCollections={
   hourly:{
     title:'Hourly Packages',
     category:'Mix and match',
-    summary:'Choose a block of hours and use it for the eligible massages and rituals you want.',
-    intro:'Mix and match massages and rituals. Use your hours across visits.',
-    inclusionTitle:'Included experiences',
-    exclusions:'All therapies, Couple Massage, Couple Therapy, Four Hands Massage, Body Polishing, Full Body Scrub and Back & Neck Scrub.',
-    image:'assets/menu-swedish.jpg'
+    summary:'Choose a block of hours and use it for the massages you want.',
+    intro:'Mix and match your favourite massages. Use your hours across visits.',
+    inclusionTitle:'Included massages',
+    exclusions:'Therapies, rituals, body care, couple experiences and Four Hands Massage.'
   },
   value:{
     title:'Value Packages',
@@ -244,7 +243,6 @@ const packageCollections={
 };
 // Value covers standard Massage and Therapy. Couple Therapy still needs separate approval.
 const packageExclusions=new Set(['couple-massage','four-hands']);
-const hourlyExtraExclusions=new Set(['polishing','couple-therapy','scrub','back-scrub']);
 const describeSpaValue=tier=>tier.bonusPercent+'% extra spa value';
 const packageDetail=$('#packageDetail'), packageTiers=$('#packageTierChoices');
 let currentPackageType='hourly';
@@ -254,12 +252,23 @@ function selectedPackageTier(){
 function renderPackageEligibility(type){
   const eligible=DATA.services.filter(service=>{
     if(service.available===false||packageExclusions.has(service.id))return false;
-    if(type==='hourly')return service.category!=='Therapy'&&!hourlyExtraExclusions.has(service.id);
+    if(type==='hourly')return !service.forTwo&&service.category==='Massage';
     return !service.forTwo&&(service.category==='Massage'||service.category==='Therapy');
   });
   const wrap=$('#packageEligible');
   wrap.replaceChildren();
   $('#packagePending').hidden=eligible.length>0;
+  if(type==='hourly'&&eligible.length){
+    const list=document.createElement('ul');
+    list.className='hourly-massage-list';
+    eligible.forEach(service=>{
+      const item=document.createElement('li');
+      item.textContent=displayName(service);
+      list.append(item);
+    });
+    wrap.append(list);
+    return;
+  }
   for(const category of ['Massage','Therapy','Ritual','Body Treatment']){
     const group=eligible.filter(s=>s.category===category);
     if(!group.length)continue;
@@ -302,7 +311,7 @@ function openPackageDetail(type,moveFocus){
     new Option(hourly?tier.hours+' hours':describeSpaValue(tier),tier.id)
   ));
   syncPackageSelection();
-  $('#packageDetailArt').innerHTML=packageVisual(type,collection);
+  $('#packageDetailArt').innerHTML=packageVisual(type);
   if(!packageDetail.open)packageDetail.showModal();
   $('#packageDetailBody').scrollTop=0;
   if(moveFocus)$('#packageDetailTitle').focus({preventScroll:true});
@@ -347,9 +356,17 @@ function renderTogether(){
 $('.together-tab').addEventListener('click',()=>{
   $('#togetherTitle').focus({preventScroll:true});
 });
-function packageVisual(type,info){
+function packageVisual(type){
   return type==='hourly'
-      ? `<img src="${safe(info.image)}" alt="" loading="lazy">`
+      ? `<svg class="package-hourglass-art" viewBox="0 0 220 250" aria-hidden="true">
+        <path d="M50 38h120M50 211h120" stroke="#627b64" stroke-width="1" opacity=".62"/>
+        <circle cx="110" cy="125" r="83" fill="#edf0de" stroke="#899c80" stroke-width="1"/>
+        <path d="M79 55v19c0 21 9 34 28 48 2 1 2 5 0 6-19 14-28 27-28 48v19m62-140v19c0 21-9 34-28 48-2 1-2 5 0 6 19 14 28 27 28 48v19" fill="none" stroke="#405b47" stroke-width="2.5"/>
+        <path d="M85 88c4 12 10 20 25 32 15-12 21-20 25-32-12 3-19 5-25 5s-13-2-25-5Zm0 100v-5c7-8 16-10 25-19 9 9 18 11 25 19v5Z" fill="#c7a365"/>
+        <path d="M110 128v25" stroke="#b38b53" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="2 4"/>
+        <rect x="69" y="48" width="82" height="9" rx="3" fill="#405b47"/>
+        <rect x="69" y="193" width="82" height="9" rx="3" fill="#405b47"/>
+      </svg>`
       : `<svg class="package-credit-art" viewBox="0 0 160 136" aria-hidden="true">
         <rect x="29" y="32" width="104" height="69" rx="9" transform="rotate(10 81 67)" fill="#d3ddc8" stroke="#55705a"/>
         <rect x="24" y="36" width="108" height="66" rx="9" transform="rotate(-8 78 69)" fill="#f4edda" stroke="#55705a" stroke-width="1.5"/>
@@ -360,7 +377,7 @@ function packageVisual(type,info){
 function renderPackages(){
   const grid=$('#packageGrid');
   grid.innerHTML=Object.entries(packageCollections).map(([type,info])=>{
-    const visual=packageVisual(type,info);
+    const visual=packageVisual(type);
     return `
     <article class="package-collection package-collection-${type}">
       <button type="button" class="package-collection-open" data-open-package="${type}" aria-haspopup="dialog" aria-controls="packageDetail">
