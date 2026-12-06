@@ -1209,11 +1209,10 @@ html{scroll-padding-top:12px}
 }
 .package-plan-picker select:focus-visible{outline:2px solid #405b47;outline-offset:2px}
 .package-plan-facts{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 5px;
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0;
 }
 .package-plan-facts dt{font-size:clamp(.72rem,2.5vw,.86rem);color:#4b5c4d}
 .package-plan-facts dd{margin:0;color:#2d4335;font-size:clamp(.86rem,3vw,1.13rem);font-weight:700}
-#packagePickedDetail{font-size:.85rem;color:#405b47}
 
 .package-reference-detail #packageEligible:not(:empty){
   display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;

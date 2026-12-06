@@ -160,10 +160,10 @@ function openMenuDetail(service){
   menuDetail.dataset.kind='treatment';
   const name=displayName(service);
   $('#treatmentFacts').hidden=false;
-  const coupleRate=coupleStartingRates[service.id];
+  const isCouple=service.forTwo;
   menuDetailBook.href=whatsapp(
     'Hello Lyrics Wellness, I would like to book '+name+
-    (coupleRate?'. Could you please share available durations, appointment times and the total for two guests?':
+    (isCouple?'. Could you please share available durations and appointment times for two guests?':
       '. Could you please share the available durations and appointment times?')
   );
   $('#treatmentPressure').textContent=service.pressure;
@@ -173,9 +173,7 @@ function openMenuDetail(service){
     item.textContent=benefit;
     return item;
   }));
-  menuDetail.classList.toggle('couple-treatment-detail',Boolean(coupleRate));
-  togetherDetailChoice.hidden=!coupleRate;
-  if(coupleRate)$('#coupleStartingRate').textContent=formatPrice(coupleRate);
+  menuDetail.classList.toggle('couple-treatment-detail',Boolean(isCouple));
   showMenuDetail({image:service.image,category:categoryLabel(service.category),title:name,subtitle:service.subtitle,description:service.description});
 }
 $('#menuDetailClose').addEventListener('click',()=>menuDetail.close());
@@ -247,8 +245,7 @@ const packageCollections={
 // Value covers standard Massage and Therapy. Couple Therapy still needs separate approval.
 const packageExclusions=new Set(['couple-massage','four-hands']);
 const hourlyExtraExclusions=new Set(['polishing','couple-therapy','scrub','back-scrub']);
-const rupees=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0});
-const formatPrice=amount=>rupees.format(amount);
+const describeSpaValue=tier=>tier.bonusPercent+'% extra spa value';
 const packageDetail=$('#packageDetail'), packageTiers=$('#packageTierChoices');
 let currentPackageType='hourly';
 function selectedPackageTier(){
@@ -278,18 +275,13 @@ function syncPackageSelection(){
   const choice=selectedPackageTier();
   if(!choice)return;
   const hourly=currentPackageType==='hourly';
-  $('#packagePickedPrice').textContent=formatPrice(choice.price);
-  $('#packagePickedBenefitLabel').textContent=hourly?'Hours':'Spa value';
-  $('#packagePickedBenefit').textContent=hourly?choice.hours+' hours':formatPrice(choice.credit);
+  $('#packagePickedBenefitLabel').textContent=hourly?'Hours included':'Value included';
+  $('#packagePickedBenefit').textContent=hourly?choice.hours+' hours':describeSpaValue(choice);
   $('#packagePickedValidity').textContent=choice.validity;
-  $('#packagePickedDetail').textContent=hourly
-    ? (choice.price%choice.hours?'About ':'')+formatPrice(choice.price/choice.hours)+' per hour'
-    : formatPrice(choice.credit-choice.price)+' extra in spa value';
   $('#claimPackage').href=whatsapp([
     'Namaste, I would like to enquire about a Lyrics Wellness package.',
     'Package: '+packageCollections[currentPackageType].title,
-    'Package price: '+formatPrice(choice.price),
-    hourly?'Package hours: '+choice.hours:'Spa value: '+formatPrice(choice.credit),
+    hourly?'Package hours: '+choice.hours:'Package benefit: '+describeSpaValue(choice),
     'Validity: '+choice.validity,
     hourly?'Please help me plan which eligible treatments to use.':'Please confirm the package details.'
   ].join('\n'));
@@ -307,7 +299,7 @@ function openPackageDetail(type,moveFocus){
   packageDetail.dataset.packageType=type;
   renderPackageEligibility(type);
   packageTiers.replaceChildren(...DATA.packages[type].map(tier=>
-    new Option(hourly?tier.hours+' hours':formatPrice(tier.credit)+' in spa value',tier.id)
+    new Option(hourly?tier.hours+' hours':describeSpaValue(tier),tier.id)
   ));
   syncPackageSelection();
   $('#packageDetailArt').innerHTML=packageVisual(type,collection);
@@ -331,8 +323,6 @@ packageDetail.addEventListener('close',()=>{
 window.addEventListener('hashchange',()=>syncPackagePage(!site.inert));
 const togetherOptions=$('#togetherOptions');
 const togetherServices=['couple-massage','couple-therapy'].map(id=>DATA.services.find(service=>service.id===id));
-const coupleStartingRates={'couple-massage':6999,'couple-therapy':7199};
-const togetherDetailChoice=$('#togetherDetailChoice');
 function renderTogether(){
   togetherOptions.innerHTML=togetherServices.map(service=>{
     const name=displayName(service);
