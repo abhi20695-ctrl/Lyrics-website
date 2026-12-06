@@ -10,7 +10,9 @@ let selectedCategory='All';
 const safe=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function whatsapp(text){return 'https://wa.me/'+WHATSAPP_NUMBER+'?text='+encodeURIComponent(text);}
 const storyScenes=$$('[data-story-scene]');
-const storyControl=$('#storyControl'), storyCTA=$('#beginVisit');
+const storyControls=$('#storyControls'), storyControl=$('#storyControl'), storyNext=$('#storyNext');
+const storyCount=$('#storyCount'), storyCTA=$('#beginVisit');
+const storyDuration=2000;
 let storyIndex=0, storyTimer, storyPaused=false, storyReduced=false;
 function showStoryScene(index,moveFocus=false){
   clearTimeout(storyTimer);
@@ -21,56 +23,71 @@ function showStoryScene(index,moveFocus=false){
     scene.classList.toggle('active',active);
     scene.setAttribute('aria-hidden',String(!active));
   });
-  const scene=storyScenes[index],duration=Number(scene.dataset.duration);
   const last=index===storyScenes.length-1;
-  storyControl.hidden=last&&storyReduced;
-  storyControl.dataset.mode=storyReduced?'next':storyPaused?'play':'pause';
-  storyControl.setAttribute('aria-label',storyReduced?'Next scene':storyPaused?'Resume slideshow':'Pause slideshow');
-  storyControl.firstElementChild.textContent=storyReduced?'Next scene':'';
-  if(moveFocus) $('.visit-title',scene).focus({preventScroll:true});
-  if(last&&storyReduced)storyCTA.hidden=false;
-  if(!storyPaused&&!storyReduced){
-    storyTimer=setTimeout(()=>{
-      const controlFocused=document.activeElement===storyControl;
-      if(!last){showStoryScene(index+1,controlFocused);return;}
-      storyCTA.hidden=false;
-      storyControl.hidden=true;
-      if(controlFocused)storyCTA.focus({preventScroll:true});
-    },duration);
+  const controlsFocused=storyControls.contains(document.activeElement);
+  storyControls.hidden=false;
+  storyCount.textContent=(index+1)+' / '+storyScenes.length;
+  storyCount.setAttribute('aria-label','Slide '+(index+1)+' of '+storyScenes.length);
+  storyControl.hidden=last||storyReduced;
+  storyControl.dataset.mode=storyPaused?'play':'pause';
+  storyControl.setAttribute('aria-label',storyPaused?'Resume slideshow':'Pause slideshow');
+  storyNext.hidden=last;
+  storyCTA.hidden=!last;
+  if(last&&controlsFocused)storyCTA.focus({preventScroll:true});
+  else if(moveFocus)$('.visit-title',storyScenes[index]).focus({preventScroll:true});
+  if(!last&&!storyPaused&&!storyReduced){
+    storyTimer=setTimeout(()=>showStoryScene(index+1),storyDuration);
   }
 }
 storyControl.addEventListener('click',()=>{
-  if(storyReduced){showStoryScene(storyIndex+1,true);return;}
   storyPaused=!storyPaused;
   showStoryScene(storyIndex);
 });
-const hero=$('.catalogue-hero'), heroPhotos=$$('.catalogue-photo'), heroMotion=$('#catalogueMotion');
-const heroReduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-let heroIndex=0,heroTimer,heroPaused=false,heroVisible=true;
-function syncHero(){
-  clearInterval(heroTimer);
-  heroMotion.hidden=heroReduced.matches;
-  if(site.inert||heroReduced.matches||heroPaused||!heroVisible||document.hidden)return;
-  heroTimer=setInterval(()=>{
-    heroIndex=(heroIndex+1)%heroPhotos.length;
-    heroPhotos.forEach((photo,i)=>photo.classList.toggle('active',i===heroIndex));
-    $('#catalogueHeroLine').textContent=heroPhotos[heroIndex].dataset.line;
-  },5000);
-}
-heroMotion.addEventListener('click',()=>{
-  heroPaused=!heroPaused;
-  heroMotion.textContent=heroPaused?'Resume gallery':'Pause gallery';
-  syncHero();
+storyNext.addEventListener('click',()=>{
+  if(storyIndex<storyScenes.length-1)showStoryScene(storyIndex+1);
 });
-heroReduced.addEventListener('change',syncHero);
-document.addEventListener('visibilitychange',syncHero);
-if('IntersectionObserver' in window){
-  const heroObserver=new IntersectionObserver(([entry])=>{heroVisible=entry.isIntersecting;syncHero();});
-  heroObserver.observe(hero);
+const hero=$('.catalogue-hero'), heroPhotos=$$('.catalogue-photo');
+const heroDots=heroPhotos.map((_,i)=>{
+  const button=document.createElement('button');
+  button.type='button';
+  button.setAttribute('aria-label','Show photo '+(i+1));
+  if(i===0)button.setAttribute('aria-current','true');
+  button.addEventListener('click',()=>showHeroPhoto(i));
+  $('.gallery-dots',hero).append(button);
+  return button;
+});
+function showHeroPhoto(index){
+  heroPhotos.forEach((photo,i)=>photo.classList.toggle('active',i===index));
+  heroDots.forEach((dot,i)=>{
+    if(i===index)dot.setAttribute('aria-current','true');
+    else dot.removeAttribute('aria-current');
+  });
+  $('#catalogueHeroLine').textContent=heroPhotos[index].dataset.line;
 }
+const mainNavLinks=$$('.site-nav a');
+const mainNavSections=mainNavLinks.map(link=>document.getElementById(link.hash.slice(1)));
+let navFrame=0;
+function syncMainNav(){
+  navFrame=0;
+  if(site.inert)return;
+  let current=-1;
+  mainNavSections.forEach((section,i)=>{
+    if(section.getBoundingClientRect().top<=16)current=i;
+  });
+  const pageEnd=document.documentElement.scrollHeight-window.innerHeight;
+  if(pageEnd>0&&window.scrollY>=pageEnd-2)current=mainNavLinks.length-1;
+  mainNavLinks.forEach((link,i)=>{
+    if(i===current)link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  });
+}
+function queueMainNav(){
+  if(!navFrame)navFrame=requestAnimationFrame(syncMainNav);
+}
+window.addEventListener('scroll',queueMainNav,{passive:true});
+window.addEventListener('resize',queueMainNav);
 function playOpening(moveFocus=false){
   site.inert=true;
-  syncHero();
   guided.inert=true;
   document.body.classList.add('locked');
   intro.classList.remove('hidden','entered');
@@ -80,7 +97,7 @@ function playOpening(moveFocus=false){
     scene.classList.toggle('active',i===0);
     scene.setAttribute('aria-hidden',String(i!==0));
   });
-  storyControl.hidden=true;
+  storyControls.hidden=true;
   storyCTA.hidden=true;
   gate.classList.remove('hidden','opening');
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -117,10 +134,8 @@ $('#beginVisit').addEventListener('click',()=>{
   site.inert=false;
   document.body.classList.remove('locked');
   window.scrollTo(0,0);
-  heroIndex=0;
-  heroPhotos.forEach((photo,i)=>photo.classList.toggle('active',i===0));
-  $('#catalogueHeroLine').textContent=heroPhotos[0].dataset.line;
-  syncHero();
+  showHeroPhoto(0);
+  queueMainNav();
   $('#menu').focus({preventScroll:true});
 });
 $('#replayEntry').addEventListener('click',()=>playOpening(true));
@@ -158,33 +173,47 @@ function openMenuDetail(service){
 $('#menuDetailClose').addEventListener('click',()=>menuDetail.close());
 menuDetail.addEventListener('click',e=>{if(e.target===menuDetail)menuDetail.close()});
 
+const experienceIntro=$('#choose .menu-top');
+if(typeof ResizeObserver==='function'){
+  const introObserver=new ResizeObserver(()=>{
+    $('#choose').style.setProperty('--experience-intro-height',experienceIntro.offsetHeight+'px');
+  });
+  introObserver.observe(experienceIntro);
+}
 function renderFilters(){
   const wrap=$('#filterBar');
   wrap.innerHTML=filters.map(f=>`<button class="filter ${f===selectedCategory?'active':''}" type="button" data-filter="${safe(f)}" aria-pressed="${String(f===selectedCategory)}">${safe(categoryLabel(f))}</button>`).join('');
-  $$('[data-filter]',wrap).forEach(b=>b.addEventListener('click',()=>{selectedCategory=b.dataset.filter;renderFilters();renderCards();wrap.querySelector(`[data-filter="${selectedCategory}"]`)?.focus({preventScroll:true});}));
-}
-function renderCards(){
-  const wrap=$('#serviceGrid');const services=DATA.services.filter(s=>selectedCategory==='All'||s.category===selectedCategory);
-  wrap.innerHTML=services.map(s=>`<article class="card service-card" data-card-id="${safe(s.id)}"${s.id==='couple-massage'?' id="together" tabindex="-1"':''}>
-    <button class="menu-card-open" type="button" data-open-treatment="${safe(s.id)}" aria-haspopup="dialog">
-      <span class="menu-card-image${s.id==='sports'?' menu-card-sports':''}"><img loading="lazy" src="${safe(s.image)}" alt=""></span>
-      <span class="card-name">${safe(displayName(s))}</span>
-    </button>
-  </article>`).join('');
-  $$('[data-open-treatment]',wrap).forEach(b=>b.addEventListener('click',()=>openMenuDetail(DATA.services.find(s=>s.id===b.dataset.openTreatment))));
-}
-
-$('#navTogether').addEventListener('click',e=>{
-  e.preventDefault();
-  if(selectedCategory!=='All'&&selectedCategory!=='Massage'){
-    selectedCategory='All';
+  $$('[data-filter]',wrap).forEach(button=>button.addEventListener('click',()=>{
+    selectedCategory=button.dataset.filter;
     renderFilters();
     renderCards();
+    const active=wrap.querySelector('[aria-pressed="true"]');
+    active.focus({preventScroll:true});
+    if(wrap.scrollWidth>wrap.clientWidth){
+      const offset=active.getBoundingClientRect().left-wrap.getBoundingClientRect().left;
+      wrap.scrollLeft+=offset-(wrap.clientWidth-active.offsetWidth)/2;
+    }
+  }));
+}
+function renderCards(){
+  const wrap=$('#serviceGrid');
+  const services=DATA.services.filter(s=>selectedCategory==='All'||s.category===selectedCategory);
+  wrap.innerHTML=services.map(s=>`<article class="card service-card" data-card-id="${safe(s.id)}">
+    <button class="menu-card-open" type="button" data-open-treatment="${safe(s.id)}" aria-haspopup="dialog">
+      <span class="menu-card-image"><img loading="lazy" decoding="async" src="${safe(s.image)}" alt=""></span>
+      <span class="experience-card-copy">
+        <span class="card-name">${safe(displayName(s))}</span>
+        <span class="experience-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h13m-5-5 5 5-5 5"/></svg></span>
+      </span>
+    </button>
+  </article>`).join('');
+  wrap.getAnimations().forEach(animation=>animation.cancel());
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    wrap.animate([{opacity:.7},{opacity:1}],{duration:160,easing:'ease-out'});
   }
-  const card=$('#together');
-  card.scrollIntoView({behavior:heroReduced.matches?'instant':'smooth',block:'start'});
-  card.focus({preventScroll:true});
-});
+  $$('[data-open-treatment]',wrap).forEach(button=>button.addEventListener('click',()=>openMenuDetail(DATA.services.find(s=>s.id===button.dataset.openTreatment))));
+}
+
 const packageCollections={
   hourly:{
     title:'Hourly packages', category:'For massage services', subtitle:'Return to the massage you love.',
