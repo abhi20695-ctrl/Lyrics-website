@@ -2,7 +2,7 @@
 'use strict';
 const DATA=JSON.parse(document.getElementById('serverData').textContent);
 // Operational setting: menu's published contact number. Confirm WhatsApp activation before deploying publicly.
-const WHATSAPP_NUMBER='919004680847';
+const WHATSAPP_NUMBER='919004680487';
 const $=(s,r=document)=>r.querySelector(s);
 const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const intro=$('#intro'),gate=$('#gate'),guided=$('#guided'),site=$('#site');
@@ -137,17 +137,15 @@ $('#beginVisit').addEventListener('click',()=>{
   showHeroPhoto(0);
   queueMainNav();
   $('#menu').focus({preventScroll:true});
+  syncPackagePage(true);
 });
-$('#replayEntry').addEventListener('click',()=>playOpening(true));
 
 const filters=['All','Massage','Therapy','Ritual','Body Treatment'];
-const enquiryContext='General appointment enquiry';
 const serviceNames={swedish:'Swedish Massage',aroma:'Aroma Massage',balinese:'Balinese Massage','deep-tissue':'Deep Tissue Massage',sports:'Athletic & Sports Massage','thai-dry':'Thai Dry Massage','four-hands':'Four Hands Massage',abhyanga:'Abhyanga Therapy',potli:'Potli Therapy','hot-stone':'Hot Stone Therapy',signature:'Lyrics Signature Therapy',reflexology:'Foot Reflexology Ritual',foot:'Foot Ritual','leg-foot':'Leg & Foot Ritual','back-neck':'Back & Neck Ritual',head:'Head Ritual'};
 const categoryLabel=c=>c==='All'?'All experiences':c==='Body Treatment'?'Body Care':c;
 const displayName=s=>serviceNames[s.id]||s.name;
 const menuDetail=$('#menuDetail');
 const menuDetailBook=$('#menuDetailBook');
-const packageOptions=$('#menuPackageOptions'), packageChoice=$('#menuPackageChoice');
 function showMenuDetail({image,category,title,subtitle,description}){
   $('#menuDetailImage').src=image;
   $('#menuDetailCategory').textContent=category;
@@ -155,19 +153,29 @@ function showMenuDetail({image,category,title,subtitle,description}){
   $('#menuDetailSubtitle').textContent=subtitle;
   $('#menuDetailDescription').textContent=description;
   menuDetail.showModal();
-  menuDetail.scrollTop=0;
+  $('.menu-detail-body',menuDetail).scrollTop=0;
 }
-const formatRupees=new Intl.NumberFormat('en-IN');
 function openMenuDetail(service){
   if(!service)return;
+  menuDetail.dataset.kind='treatment';
   const name=displayName(service);
-  packageOptions.hidden=true;
-  const rates=service.durations.map((minutes,i)=>minutes+' min - INR '+formatRupees.format(service.menuRates[i]));
-  menuDetailBook.href=whatsapp([
-    'Hello Lyrics Wellness, I would like to book '+name+'.',
-    '', 'Menu options:', ...rates, '',
-    'Please confirm availability and pricing for my preferred duration.'
-  ].join('\n'));
+  $('#treatmentFacts').hidden=false;
+  const coupleRate=coupleStartingRates[service.id];
+  menuDetailBook.href=whatsapp(
+    'Hello Lyrics Wellness, I would like to book '+name+
+    (coupleRate?'. Could you please share available durations, appointment times and the total for two guests?':
+      '. Could you please share the available durations and appointment times?')
+  );
+  $('#treatmentPressure').textContent=service.pressure;
+  $('#treatmentFocus').textContent=service.focus;
+  $('#treatmentHighlights').replaceChildren(...service.benefits.map(benefit=>{
+    const item=document.createElement('li');
+    item.textContent=benefit;
+    return item;
+  }));
+  menuDetail.classList.toggle('couple-treatment-detail',Boolean(coupleRate));
+  togetherDetailChoice.hidden=!coupleRate;
+  if(coupleRate)$('#coupleStartingRate').textContent=formatPrice(coupleRate);
   showMenuDetail({image:service.image,category:categoryLabel(service.category),title:name,subtitle:service.subtitle,description:service.description});
 }
 $('#menuDetailClose').addEventListener('click',()=>menuDetail.close());
@@ -195,10 +203,8 @@ function renderFilters(){
     }
   }));
 }
-function renderCards(){
-  const wrap=$('#serviceGrid');
-  const services=DATA.services.filter(s=>selectedCategory==='All'||s.category===selectedCategory);
-  wrap.innerHTML=services.map(s=>`<article class="card service-card" data-card-id="${safe(s.id)}">
+function experienceCard(s){
+  return `<article class="card service-card" data-card-id="${safe(s.id)}">
     <button class="menu-card-open" type="button" data-open-treatment="${safe(s.id)}" aria-haspopup="dialog">
       <span class="menu-card-image"><img loading="lazy" decoding="async" src="${safe(s.image)}" alt=""></span>
       <span class="experience-card-copy">
@@ -206,7 +212,12 @@ function renderCards(){
         <span class="experience-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h13m-5-5 5 5-5 5"/></svg></span>
       </span>
     </button>
-  </article>`).join('');
+  </article>`;
+}
+function renderCards(){
+  const wrap=$('#serviceGrid');
+  const services=DATA.services.filter(s=>!s.forTwo&&(selectedCategory==='All'||s.category===selectedCategory));
+  wrap.innerHTML=services.map(experienceCard).join('');
   wrap.getAnimations().forEach(animation=>animation.cancel());
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
     wrap.animate([{opacity:.7},{opacity:1}],{duration:160,easing:'ease-out'});
@@ -216,66 +227,171 @@ function renderCards(){
 
 const packageCollections={
   hourly:{
-    title:'Hourly packages', category:'For massage services', subtitle:'Return to the massage you love.',
-    description:'Choose a block of massage hours to use on eligible massage services. Pick the number of hours and the validity period that suit how often you want to visit.',
+    title:'Hourly Packages',
+    category:'Mix and match',
+    summary:'Choose a block of hours and use it for the eligible massages and rituals you want.',
+    intro:'Mix and match massages and rituals. Use your hours across visits.',
+    inclusionTitle:'Included experiences',
+    exclusions:'All therapies, Couple Massage, Couple Therapy, Four Hands Massage, Body Polishing, Full Body Scrub and Back & Neck Scrub.',
     image:'assets/menu-swedish.jpg'
   },
   value:{
-    title:'Value packages', category:'Across all services', subtitle:'Choose what feels right each time.',
-    description:'Keep your visits flexible with a package you can use across massage, therapy, rituals and body care. Choose an option below, then ask the team to confirm the details.',
-    image:'assets/menu-couple-massage.jpg'
+    title:'Value Packages',
+    category:'For more variety',
+    summary:'Get more spa value to spend on qualifying massages and therapies.',
+    intro:'More spa value, more ways to unwind. Return to a favourite massage or try a different therapy.',
+    inclusionTitle:'Included experiences',
+    exclusions:'Couple Massage and Four Hands Massage.'
   }
 };
+// Value covers standard Massage and Therapy. Couple Therapy still needs separate approval.
+const packageExclusions=new Set(['couple-massage','four-hands']);
+const hourlyExtraExclusions=new Set(['polishing','couple-therapy','scrub','back-scrub']);
+const rupees=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:0});
+const formatPrice=amount=>rupees.format(amount);
+const packageDetail=$('#packageDetail'), packageTiers=$('#packageTierChoices');
 let currentPackageType='hourly';
-function packageOptionText(type,option){
-  const name=type==='hourly'?option.hours+' massage hours':'Value package '+option.id.slice(1);
-  return name+' - '+option.validity+' validity';
+function selectedPackageTier(){
+  return DATA.packages[currentPackageType].find(tier=>tier.id===packageTiers.value);
 }
-function syncPackageBooking(){
-  const option=DATA.packages[currentPackageType].find(x=>x.id===packageChoice.value);
-  if(!option)return;
-  menuDetailBook.href=whatsapp('Hello Lyrics Wellness, I am interested in '+packageOptionText(currentPackageType,option)+'. Please share the pricing and availability.');
+function renderPackageEligibility(type){
+  const eligible=DATA.services.filter(service=>{
+    if(service.available===false||packageExclusions.has(service.id))return false;
+    if(type==='hourly')return service.category!=='Therapy'&&!hourlyExtraExclusions.has(service.id);
+    return !service.forTwo&&(service.category==='Massage'||service.category==='Therapy');
+  });
+  const wrap=$('#packageEligible');
+  wrap.replaceChildren();
+  $('#packagePending').hidden=eligible.length>0;
+  for(const category of ['Massage','Therapy','Ritual','Body Treatment']){
+    const group=eligible.filter(s=>s.category===category);
+    if(!group.length)continue;
+    const section=document.createElement('div'), title=document.createElement('h4'), items=document.createElement('ul');
+    title.textContent=categoryLabel(category);
+    section.append(title);
+    group.forEach(service=>{const item=document.createElement('li');item.textContent=displayName(service);items.append(item);});
+    section.append(items);
+    wrap.append(section);
+  }
 }
-packageChoice.addEventListener('change',syncPackageBooking);
-function openPackageDetail(type){
+function syncPackageSelection(){
+  const choice=selectedPackageTier();
+  if(!choice)return;
+  const hourly=currentPackageType==='hourly';
+  $('#packagePickedPrice').textContent=formatPrice(choice.price);
+  $('#packagePickedBenefitLabel').textContent=hourly?'Hours':'Spa value';
+  $('#packagePickedBenefit').textContent=hourly?choice.hours+' hours':formatPrice(choice.credit);
+  $('#packagePickedValidity').textContent=choice.validity;
+  $('#packagePickedDetail').textContent=hourly
+    ? (choice.price%choice.hours?'About ':'')+formatPrice(choice.price/choice.hours)+' per hour'
+    : formatPrice(choice.credit-choice.price)+' extra in spa value';
+  $('#claimPackage').href=whatsapp([
+    'Namaste, I would like to enquire about a Lyrics Wellness package.',
+    'Package: '+packageCollections[currentPackageType].title,
+    'Package price: '+formatPrice(choice.price),
+    hourly?'Package hours: '+choice.hours:'Spa value: '+formatPrice(choice.credit),
+    'Validity: '+choice.validity,
+    hourly?'Please help me plan which eligible treatments to use.':'Please confirm the package details.'
+  ].join('\n'));
+}
+packageTiers.addEventListener('change',syncPackageSelection);
+function openPackageDetail(type,moveFocus){
+  const collection=packageCollections[type];
+  const hourly=type==='hourly';
   currentPackageType=type;
-  packageChoice.innerHTML=DATA.packages[type].map(option=>`<option value="${safe(option.id)}">${safe(packageOptionText(type,option))}</option>`).join('');
-  packageChoice.value=DATA.packages[type][0].id;
-  packageOptions.hidden=false;
-  syncPackageBooking();
-  showMenuDetail(packageCollections[type]);
+  $('#packageDetailTitle').textContent=collection.title;
+  $('#packageDetailIntro').textContent=collection.intro;
+  $('#packageInclusionsTitle').textContent=collection.inclusionTitle;
+  $('#packagePlanLabel').textContent=hourly?'Choose your hours':'Choose your package';
+  $('#packageExclusionText').textContent=collection.exclusions;
+  packageDetail.dataset.packageType=type;
+  renderPackageEligibility(type);
+  packageTiers.replaceChildren(...DATA.packages[type].map(tier=>
+    new Option(hourly?tier.hours+' hours':formatPrice(tier.credit)+' in spa value',tier.id)
+  ));
+  syncPackageSelection();
+  $('#packageDetailArt').innerHTML=packageVisual(type,collection);
+  if(!packageDetail.open)packageDetail.showModal();
+  $('#packageDetailBody').scrollTop=0;
+  if(moveFocus)$('#packageDetailTitle').focus({preventScroll:true});
+}
+function syncPackagePage(moveFocus=false){
+  const type={'#hourly-packages':'hourly','#value-packages':'value'}[location.hash];
+  if(type&&!site.inert){
+    if(!packageDetail.open||currentPackageType!==type)openPackageDetail(type,moveFocus);
+  }else if(packageDetail.open)packageDetail.close();
+}
+$('#closePackageDetails').addEventListener('click',()=>packageDetail.close());
+packageDetail.addEventListener('close',()=>{
+  if(/^#(?:hourly|value)-packages$/.test(location.hash)){
+    history.replaceState(null,'','#packages');
+  }
+  $('[data-open-package="'+currentPackageType+'"]')?.focus({preventScroll:true});
+});
+window.addEventListener('hashchange',()=>syncPackagePage(!site.inert));
+const togetherOptions=$('#togetherOptions');
+const togetherServices=['couple-massage','couple-therapy'].map(id=>DATA.services.find(service=>service.id===id));
+const coupleStartingRates={'couple-massage':6999,'couple-therapy':7199};
+const togetherDetailChoice=$('#togetherDetailChoice');
+function renderTogether(){
+  togetherOptions.innerHTML=togetherServices.map(service=>{
+    const name=displayName(service);
+    return `<article class="card service-card couple-feature" data-card-id="${safe(service.id)}">
+      <button class="menu-card-open" type="button" data-open-treatment="${safe(service.id)}" aria-haspopup="dialog"
+        aria-label="View ${safe(name)} details">
+        <span class="menu-card-image"><img loading="lazy" decoding="async" src="${safe(service.image)}" alt=""></span>
+        <span class="experience-card-copy couple-feature-copy">
+          <span class="couple-card-text"><span class="card-name">${safe(name)}</span>
+          <span class="couple-card-summary">${service.id==='couple-massage'
+            ?'Side-by-side massage, with pressure tailored to each of you.'
+            :'Side-by-side therapy. Ask us which treatments are available for your visit.'}</span></span>
+          <span class="experience-card-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h13m-5-5 5 5-5 5"/></svg></span>
+        </span>
+      </button>
+    </article>`;
+  }).join('');
+  $$('[data-open-treatment]',togetherOptions).forEach(button=>{
+    button.addEventListener('click',()=>openMenuDetail(togetherServices.find(s=>s.id===button.dataset.openTreatment)));
+  });
+}
+$('.together-tab').addEventListener('click',()=>{
+  $('#togetherTitle').focus({preventScroll:true});
+});
+function packageVisual(type,info){
+  return type==='hourly'
+      ? `<img src="${safe(info.image)}" alt="" loading="lazy">`
+      : `<svg class="package-credit-art" viewBox="0 0 160 136" aria-hidden="true">
+        <rect x="29" y="32" width="104" height="69" rx="9" transform="rotate(10 81 67)" fill="#d3ddc8" stroke="#55705a"/>
+        <rect x="24" y="36" width="108" height="66" rx="9" transform="rotate(-8 78 69)" fill="#f4edda" stroke="#55705a" stroke-width="1.5"/>
+        <path d="M67 70c7-15 15-15 23 0-8 15-16 15-23 0Zm11-17v34M36 67l12-2m60 1 12-2M33 47l7-2m78 47 6-1" fill="none" stroke="#55705a" stroke-width="1.7" stroke-linecap="round"/>
+        <path d="M131 24v14m-7-7h14M20 99v12m-6-6h12" stroke="#ac8950" stroke-width="1.7" stroke-linecap="round"/>
+      </svg>`;
 }
 function renderPackages(){
   const grid=$('#packageGrid');
-  grid.innerHTML=Object.entries(packageCollections).map(([type,info])=>`
-    <article class="package-collection">
-      <button type="button" class="package-collection-open" data-open-package="${type}" aria-haspopup="dialog">
-        <span class="package-collection-photo"><img src="${safe(info.image)}" alt="" loading="lazy"></span>
+  grid.innerHTML=Object.entries(packageCollections).map(([type,info])=>{
+    const visual=packageVisual(type,info);
+    return `
+    <article class="package-collection package-collection-${type}">
+      <button type="button" class="package-collection-open" data-open-package="${type}" aria-haspopup="dialog" aria-controls="packageDetail">
+        <span class="package-collection-photo">${visual}
+          ${type==='value'?'<span class="package-value-ribbon">Up to 2&times; spa value</span>':''}
+        </span>
         <span class="package-collection-copy">
-          <span class="eyebrow">${safe(info.category)}</span>
           <span class="package-name">${safe(info.title)}</span>
-          <span class="package-summary">${safe(info.subtitle)}</span>
-          <span class="package-discover">Explore packages <span aria-hidden="true">&rarr;</span></span>
+          <span class="experience-card-arrow package-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M5 12h13m-5-5 5 5-5 5"/></svg></span>
         </span>
       </button>
-    </article>`).join('');
-  $$('[data-open-package]',grid).forEach(b=>b.addEventListener('click',()=>openPackageDetail(b.dataset.openPackage)));
+    </article>`;
+  }).join('');
+  $$('[data-open-package]',grid).forEach(button=>{
+    button.addEventListener('click',()=>{
+      const type=button.dataset.openPackage;
+      history.pushState(null,'','#'+type+'-packages');
+      openPackageDetail(type,true);
+    });
+  });
 }
-const now=new Date();
-const dateInput=$('#guestDate');
-dateInput.min=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
-$('#bookForm').addEventListener('submit',e=>{
-  e.preventDefault();
-  const f=new FormData(e.currentTarget);
-  const parts=['Namaste, I would like to enquire about an appointment at Lyrics Wellness.',
-  'Name: '+f.get('name'),'Phone number: '+f.get('phone'),'Interested in: '+enquiryContext,'Preferred appointment date: '+f.get('date'),
-  'Please share the available slots, service details and pricing.'];
-  const url=whatsapp(parts.join('\n'));
-  window.open(url,'_blank','noopener,noreferrer');
-  $('#submitStatus').textContent='Please send the pre-filled message in WhatsApp to complete your enquiry.';
-  // When browser blocks a new tab, give visitors a direct link they can click.
-  let box=$('#submitStatus');let link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Open WhatsApp';box.append(' ',link);
-});
-renderFilters();renderCards();renderPackages();
+renderFilters();renderCards();renderTogether();renderPackages();
 playOpening();
 })();
