@@ -1,0 +1,49 @@
+# Publishes the website to lyricswellness.com (Hostinger VPS) on every push to main.
+# Needs the repository secret VPS_DEPLOY_KEY: the private deploy key whose public half
+# is in the VPS root authorized_keys, restricted to /usr/local/bin/lyricswellness-deploy.
+# That key can only replace the website files; it cannot open a shell.
+name: Deploy website
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-website
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Build site
+        run: node scripts/build.mjs
+
+      - name: Upload to VPS
+        env:
+          VPS_DEPLOY_KEY: ${{ secrets.VPS_DEPLOY_KEY }}
+        run: |
+          if [ -z "$VPS_DEPLOY_KEY" ]; then
+            echo "::error::Repository secret VPS_DEPLOY_KEY is not set."
+            exit 1
+          fi
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_DEPLOY_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          echo "72.61.226.179 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAY7XvUi6D0qYaaiFJuyotvQywld6Q9l6tXKqKLFaB3L" > ~/.ssh/known_hosts
+          tar -czf - -C dist . | ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o BatchMode=yes root@72.61.226.179
+
+      - name: Check live site
+        run: |
+          sleep 2
+          curl -fsS -o /dev/null -w "lyricswellness.com -> %{http_code}\n" --resolve lyricswellness.com:443:72.61.226.179 https://lyricswellness.com/

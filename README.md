@@ -10,13 +10,15 @@ Run `python -m http.server 8000 --bind 127.0.0.1` in this folder and open http:/
 
 The live site at https://lyricswellness.com is hosted on the Hostinger VPS (`72.61.226.179`).
 
-To publish changes, run:
+**Automatic:** every push to `main` on GitHub publishes the site through the `Deploy website` GitHub Action ([.github/workflows/deploy.yml](.github/workflows/deploy.yml)). It can also be run by hand from the repository's **Actions** tab. It uses the repository secret `VPS_DEPLOY_KEY`, a deploy-only SSH key that the VPS restricts to `/usr/local/bin/lyricswellness-deploy`, so it can replace the website files but cannot open a shell.
+
+**Manual:** run
 
 ```
 npm run deploy:vps
 ```
 
-This builds the site into `dist/` and uploads it to the VPS. It needs the SSH key `~/.ssh/hk_vps_ed25519`. Pushing to GitHub does not deploy the website.
+This builds the site into `dist/` and uploads it to the VPS. It needs the SSH key `~/.ssh/hk_vps_ed25519`.
 
 `npm run build` assembles only the linked website files in `dist/`. The old client archive and local configuration are not included in the public build.
 
