@@ -4,7 +4,8 @@
   "private": true,
   "scripts": {
     "build": "node scripts/build.mjs",
-    "deploy": "npx @convex-dev/static-hosting deploy --no-spa"
+    "deploy": "npx @convex-dev/static-hosting deploy --no-spa",
+    "deploy:vps": "sh scripts/deploy-vps.sh"
   },
   "dependencies": {
     "@convex-dev/static-hosting": "0.2.1",
