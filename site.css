@@ -610,10 +610,10 @@ html{scroll-padding-top:12px}
   background:var(--gallery-ambient) center / cover no-repeat;
   filter:blur(34px);opacity:.6;pointer-events:none;
 }
-.catalogue-photos:has(.active[data-frame="couples"]){--gallery-ambient:url(assets/story-couples-wrap.png)}
+.catalogue-photos:has(.active[data-frame="couples"]){--gallery-ambient:url(assets/story-couples-wrap.webp)}
 .catalogue-photos:has(.active[data-frame="massage"]){--gallery-ambient:url(assets/service-swedish.webp)}
-.catalogue-photos:has(.active[data-frame="feet"]){--gallery-ambient:url(assets/story-ritual-female-therapist.png)}
-.catalogue-photos:has(.active[data-frame="polish"]){--gallery-ambient:url(assets/hero-polish.png)}
+.catalogue-photos:has(.active[data-frame="feet"]){--gallery-ambient:url(assets/story-ritual-female-therapist.webp)}
+.catalogue-photos:has(.active[data-frame="polish"]){--gallery-ambient:url(assets/hero-polish.webp)}
 .catalogue-photo{display:none;position:relative;width:100%;height:100%;object-fit:contain}
 .catalogue-photo.active{display:block}
 
