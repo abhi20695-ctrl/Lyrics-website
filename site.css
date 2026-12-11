@@ -1295,3 +1295,10 @@ html{scroll-padding-top:12px}
 .package-reference-detail[data-package-type="hourly"] #packageEligible:not(:empty){display:block}
 .package-reference-detail .hourly-massage-list{columns:2;column-gap:clamp(14px,3vw,30px)}
 .package-reference-detail .hourly-massage-list li{break-inside:avoid}
+
+.visit-scene[data-story-scene].active{cursor:pointer}
+#site .site-footer{
+  justify-content:center;padding:12px 20px;text-align:center;
+  font-size:12px;line-height:1.5;
+}
+#site .site-footer p{margin:0}

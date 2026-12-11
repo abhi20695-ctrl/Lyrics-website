@@ -43,26 +43,44 @@ storyControl.addEventListener('click',()=>{
   storyPaused=!storyPaused;
   showStoryScene(storyIndex);
 });
-storyNext.addEventListener('click',()=>{
+function advanceStory(){
   if(storyIndex<storyScenes.length-1)showStoryScene(storyIndex+1);
-});
-const hero=$('.catalogue-hero'), heroPhotos=$$('.catalogue-photo');
+}
+storyNext.addEventListener('click',advanceStory);
+storyScenes.forEach((scene,index)=>scene.addEventListener('click',()=>{
+  if(guided.inert||index!==storyIndex)return;
+  if(index===storyScenes.length-1)storyCTA.click();
+  else advanceStory();
+}));
+const heroPhotos=$$('.catalogue-photo'), heroControls=$('.gallery-dots');
+const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
+let heroIndex=0, heroTimer;
+function scheduleHero(){
+  clearTimeout(heroTimer);
+  if(!site.inert&&!reducedMotion.matches&&!document.hidden&&heroPhotos.length>1){
+    heroTimer=setTimeout(()=>showHeroPhoto((heroIndex+1)%heroPhotos.length),5000);
+  }
+}
+reducedMotion.addEventListener('change',scheduleHero);
+document.addEventListener('visibilitychange',scheduleHero);
 const heroDots=heroPhotos.map((_,i)=>{
   const button=document.createElement('button');
   button.type='button';
   button.setAttribute('aria-label','Show photo '+(i+1));
   if(i===0)button.setAttribute('aria-current','true');
   button.addEventListener('click',()=>showHeroPhoto(i));
-  $('.gallery-dots',hero).append(button);
+  heroControls.append(button);
   return button;
 });
 function showHeroPhoto(index){
+  heroIndex=index;
   heroPhotos.forEach((photo,i)=>photo.classList.toggle('active',i===index));
   heroDots.forEach((dot,i)=>{
     if(i===index)dot.setAttribute('aria-current','true');
     else dot.removeAttribute('aria-current');
   });
   $('#catalogueHeroLine').textContent=heroPhotos[index].dataset.line;
+  scheduleHero();
 }
 const mainNavLinks=$$('.site-nav a');
 const mainNavSections=mainNavLinks.map(link=>document.getElementById(link.hash.slice(1)));
@@ -88,6 +106,7 @@ window.addEventListener('scroll',queueMainNav,{passive:true});
 window.addEventListener('resize',queueMainNav);
 function playOpening(moveFocus=false){
   site.inert=true;
+  scheduleHero();
   guided.inert=true;
   document.body.classList.add('locked');
   intro.classList.remove('hidden','entered');
@@ -235,14 +254,12 @@ const packageCollections={
   value:{
     title:'Value Packages',
     category:'For more variety',
-    summary:'Get more spa value to spend on qualifying massages and therapies.',
-    intro:'More spa value, more ways to unwind. Return to a favourite massage or try a different therapy.',
-    inclusionTitle:'Included experiences',
-    exclusions:'Couple Massage and Four Hands Massage.'
+    summary:'Get more spa value to spend on any service on our menu.',
+    intro:'All services on the Lyrics Wellness menu are included.',
+    inclusionTitle:'Included services'
   }
 };
-// Value covers standard Massage and Therapy. Couple Therapy still needs separate approval.
-const packageExclusions=new Set(['couple-massage','four-hands']);
+const hourlyExclusions=new Set(['couple-massage','four-hands']);
 const describeSpaValue=tier=>tier.bonusPercent+'% extra spa value';
 const packageDetail=$('#packageDetail'), packageTiers=$('#packageTierChoices');
 let currentPackageType='hourly';
@@ -251,9 +268,8 @@ function selectedPackageTier(){
 }
 function renderPackageEligibility(type){
   const eligible=DATA.services.filter(service=>{
-    if(service.available===false||packageExclusions.has(service.id))return false;
-    if(type==='hourly')return !service.forTwo&&service.category==='Massage';
-    return !service.forTwo&&(service.category==='Massage'||service.category==='Therapy');
+    if(service.available===false)return false;
+    return type==='value'||(!hourlyExclusions.has(service.id)&&!service.forTwo&&service.category==='Massage');
   });
   const wrap=$('#packageEligible');
   wrap.replaceChildren();
@@ -304,7 +320,8 @@ function openPackageDetail(type,moveFocus){
   $('#packageDetailIntro').textContent=collection.intro;
   $('#packageInclusionsTitle').textContent=collection.inclusionTitle;
   $('#packagePlanLabel').textContent=hourly?'Choose your hours':'Choose your package';
-  $('#packageExclusionText').textContent=collection.exclusions;
+  $('#packageExclusions').hidden=!collection.exclusions;
+  $('#packageExclusionText').textContent=collection.exclusions||'';
   packageDetail.dataset.packageType=type;
   renderPackageEligibility(type);
   packageTiers.replaceChildren(...DATA.packages[type].map(tier=>
